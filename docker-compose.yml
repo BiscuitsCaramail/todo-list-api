@@ -1,0 +1,46 @@
+# Optional all-in-one setup: MariaDB + Todo List API.
+# Usage:  docker compose up -d --build
+# API:    http://localhost:3000/api/v1/health
+# (MariaDB is published on host port 3307 to avoid clashing with a local MariaDB on 3306.)
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: todo-list-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root_password
+      MARIADB_DATABASE: todo_list
+      MARIADB_USER: todo
+      MARIADB_PASSWORD: todo_password
+    ports:
+      - '3307:3306'
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    container_name: todo-list-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_USER: todo
+      DB_PASSWORD: todo_password
+      DB_NAME: todo_list
+    ports:
+      - '3000:3000'
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+volumes:
+  mariadb_data:

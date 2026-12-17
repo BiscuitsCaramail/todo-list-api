@@ -1,0 +1,883 @@
+{
+  "info": {
+    "_postman_id": "b4c8e9a2-3f5d-4c1a-9d7e-2a6b8c0d1e2f",
+    "name": "Todo List API — CRUD & Persistence Tests",
+    "description": "Automated Postman test suite for the Todo List RESTful API (Express.js + MariaDB).\n\nHow to run:\n1. Start the API server: `npm start` (http://localhost:3000)\n2. Import this collection + `Todo-List-Local.postman_environment.json` into Postman and use Collection Runner, OR run `npm run test:postman` (Newman).\n\nThe collection creates its own todos (with a unique runId), exercises Create / Read / Update / Delete + validation errors, and cleans up after itself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Unique suffix so repeated runs never collide on titles.",
+          "if (!pm.collectionVariables.get('runId')) {",
+          "  pm.collectionVariables.set('runId', Date.now().toString());",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "todoId",
+      "value": ""
+    },
+    {
+      "key": "secondTodoId",
+      "value": ""
+    },
+    {
+      "key": "searchTodoId",
+      "value": ""
+    },
+    {
+      "key": "searchKeyword",
+      "value": ""
+    },
+    {
+      "key": "deleteTodoId",
+      "value": ""
+    },
+    {
+      "key": "todoCreatedAt",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "Health check — API and database connected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('API reports status ok', () => pm.expect(json.status).to.eql('ok'));",
+                  "pm.test('Database reports connected', () => pm.expect(json.database).to.eql('connected'));",
+                  "pm.test('Timestamp is ISO-8601 UTC', () => pm.expect(json.timestamp).to.match(/Z$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Checks that the API process is alive and MariaDB responds to SELECT 1."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Create (POST)",
+      "item": [
+        {
+          "name": "Create todo — valid payload (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response follows { data: todo } envelope', () => pm.expect(json.data).to.be.an('object'));",
+                  "pm.test('Fields have expected defaults', () => {",
+                  "  pm.expect(json.data.id).to.be.a('number');",
+                  "  pm.expect(json.data.title).to.eql(`อ่านหนังสือบทที่ 1 (${pm.collectionVariables.get('runId')})`);",
+                  "  pm.expect(json.data.description).to.eql('อ่านหน้า 1-20 และสรุป');",
+                  "  pm.expect(json.data.completed).to.eql(false);",
+                  "});",
+                  "pm.test('Timestamps are ISO-8601 UTC', () => {",
+                  "  pm.expect(json.data.createdAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/);",
+                  "  pm.expect(json.data.updatedAt).to.match(/Z$/);",
+                  "});",
+                  "pm.test('Location header points to the new resource', () => {",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(`/api/v1/todos/${json.data.id}`);",
+                  "});",
+                  "pm.collectionVariables.set('todoId', json.data.id);",
+                  "pm.collectionVariables.set('todoCreatedAt', json.data.createdAt);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"อ่านหนังสือบทที่ 1 ({{runId}})\",\n  \"description\": \"อ่านหน้า 1-20 และสรุป\"\n}"
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Creates the main todo used throughout the rest of the suite."
+          }
+        },
+        {
+          "name": "Create todo — second item (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Second todo created as active', () => {",
+                  "  pm.expect(json.data.id).to.be.a('number');",
+                  "  pm.expect(json.data.completed).to.eql(false);",
+                  "});",
+                  "pm.collectionVariables.set('secondTodoId', json.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ส่งรายงานประจำสัปดาห์ ({{runId}})\"\n}"
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Second todo — completed later and removed by the clear-completed endpoint."
+          }
+        },
+        {
+          "name": "Create todo — searchable item (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('searchKeyword', `ค้นหางานสำคัญ ${pm.collectionVariables.get('runId')}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Searchable todo stores Thai title', () => {",
+                  "  pm.expect(json.data.title).to.eql(pm.collectionVariables.get('searchKeyword'));",
+                  "});",
+                  "pm.collectionVariables.set('searchTodoId', json.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ค้นหางานสำคัญ {{runId}}\",\n  \"description\": \"รายการนี้ใช้ทดสอบการค้นหาและลบในตอนจบ\"\n}"
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Used by the search test and cleaned up at the end."
+          }
+        },
+        {
+          "name": "Create todo — third item for delete (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('deleteTodoId', json.data.id);",
+                  "pm.test('Todo id saved for delete test', () => pm.expect(json.data.id).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"รายการที่จะถูกลบ ({{runId}})\",\n  \"description\": \"ทดสอบ DELETE /todos/:id\"\n}"
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Deleted individually at the end of the suite."
+          }
+        },
+        {
+          "name": "Create todo — empty title rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(json.error.code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Error details point at the title field', () => {",
+                  "  pm.expect(json.error.details).to.be.an('array');",
+                  "  pm.expect(json.error.details.some((d) => d.field === 'title')).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"   \"\n}"
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Whitespace-only title must be rejected."
+          }
+        },
+        {
+          "name": "Create todo — malformed JSON rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is INVALID_JSON', () => pm.expect(json.error.code).to.eql('INVALID_JSON'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"broken json\""
+            },
+            "url": "{{baseUrl}}/todos",
+            "description": "Broken JSON body must return a structured 400 error."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Read (GET)",
+      "item": [
+        {
+          "name": "List all todos — contains created items (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('data is an array', () => pm.expect(json.data).to.be.an('array'));",
+                  "const ids = json.data.map((t) => t.id);",
+                  "pm.test('List contains all four todos created by this run', () => {",
+                  "  ['todoId', 'secondTodoId', 'searchTodoId', 'deleteTodoId'].forEach((key) => {",
+                  "    pm.expect(ids, `missing ${key}`).to.include(pm.collectionVariables.get(key));",
+                  "  });",
+                  "});",
+                  "pm.test('meta counts are consistent', () => {",
+                  "  pm.expect(json.meta.total).to.be.at.least(4);",
+                  "  pm.expect(json.meta.count).to.eql(json.data.length);",
+                  "  pm.expect(json.meta.total).to.eql(json.meta.active + json.meta.completed);",
+                  "});",
+                  "pm.test('Every todo has the expected shape', () => {",
+                  "  json.data.forEach((todo) => {",
+                  "    pm.expect(todo).to.have.all.keys('id', 'title', 'description', 'completed', 'createdAt', 'updatedAt');",
+                  "    pm.expect(todo.completed).to.be.a('boolean');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos",
+            "description": "Reads all todos from MariaDB — this is what the frontend calls after a page refresh."
+          }
+        },
+        {
+          "name": "List active todos — filter status=active (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('All returned todos are active', () => {",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "  json.data.forEach((t) => pm.expect(t.completed).to.eql(false));",
+                  "});",
+                  "pm.test('Newly created todo is active', () => {",
+                  "  pm.expect(json.data.map((t) => t.id)).to.include(pm.collectionVariables.get('todoId'));",
+                  "});",
+                  "pm.test('meta.completed still counts completed todos', () => pm.expect(json.meta.completed).to.be.at.least(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos?status=active"
+          }
+        },
+        {
+          "name": "Search todos by keyword (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Search finds the searchable todo', () => {",
+                  "  const ids = json.data.map((t) => t.id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get('searchTodoId'));",
+                  "});",
+                  "pm.test('Every result title contains the keyword', () => {",
+                  "  const keyword = pm.collectionVariables.get('searchKeyword');",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "  json.data.forEach((t) => pm.expect(t.title).to.include(keyword));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/todos?search={{searchKeyword}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["todos"],
+              "query": [{ "key": "search", "value": "{{searchKeyword}}" }]
+            },
+            "description": "Full-text contains search over title and description."
+          }
+        },
+        {
+          "name": "Get todo by id (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returned todo matches the requested id', () => {",
+                  "  pm.expect(json.data.id).to.eql(pm.collectionVariables.get('todoId'));",
+                  "  pm.expect(json.data.title).to.include('อ่านหนังสือบทที่ 1');",
+                  "  pm.expect(json.data.completed).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        },
+        {
+          "name": "Get todo — not found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is TODO_NOT_FOUND', () => pm.expect(json.error.code).to.eql('TODO_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/99999999"
+          }
+        },
+        {
+          "name": "Get todo — invalid id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(json.error.code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Error details point at the id field', () => pm.expect(json.error.details[0].field).to.eql('id'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/abc"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Update (PATCH / PUT)",
+      "item": [
+        {
+          "name": "Mark todo as completed — PATCH completed=true (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Todo is now completed', () => pm.expect(json.data.completed).to.eql(true));",
+                  "pm.test('Other fields are untouched', () => {",
+                  "  pm.expect(json.data.id).to.eql(pm.collectionVariables.get('todoId'));",
+                  "  pm.expect(json.data.description).to.eql('อ่านหน้า 1-20 และสรุป');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"completed\": true\n}"
+            },
+            "url": "{{baseUrl}}/todos/{{todoId}}",
+            "description": "Marks the main todo as done (requirement: mark todo as completed)."
+          }
+        },
+        {
+          "name": "Verify completion persisted — GET (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Completed flag was saved in MariaDB', () => pm.expect(json.data.completed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        },
+        {
+          "name": "List completed todos — filter status=completed (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('All returned todos are completed', () => {",
+                  "  pm.expect(json.data.length).to.be.above(0);",
+                  "  json.data.forEach((t) => pm.expect(t.completed).to.eql(true));",
+                  "});",
+                  "pm.test('Completed filter contains the todo we just completed', () => {",
+                  "  pm.expect(json.data.map((t) => t.id)).to.include(pm.collectionVariables.get('todoId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos?status=completed"
+          }
+        },
+        {
+          "name": "Edit todo title & description — PATCH (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Title and description were updated', () => {",
+                  "  pm.expect(json.data.title).to.eql(`อ่านหนังสือบทที่ 1 (แก้ไขแล้ว) (${pm.collectionVariables.get('runId')})`);",
+                  "  pm.expect(json.data.description).to.eql('อ่านหน้า 1-20, จดโน้ต และทำแบบฝึกหัด');",
+                  "});",
+                  "pm.test('completed flag remains true', () => pm.expect(json.data.completed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"อ่านหนังสือบทที่ 1 (แก้ไขแล้ว) ({{runId}})\",\n  \"description\": \"อ่านหน้า 1-20, จดโน้ต และทำแบบฝึกหัด\"\n}"
+            },
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        },
+        {
+          "name": "Reopen todo — PATCH completed=false (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Todo is active again', () => pm.expect(json.data.completed).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"completed\": false\n}"
+            },
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        },
+        {
+          "name": "Replace todo — PUT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('All replaceable fields were updated', () => {",
+                  "  pm.expect(json.data.title).to.eql(`อ่านหนังสือบทที่ 1 (แทนที่ทั้งรายการ) (${pm.collectionVariables.get('runId')})`);",
+                  "  pm.expect(json.data.description).to.eql('สรุปเนื้อหาบทที่ 1');",
+                  "  pm.expect(json.data.completed).to.eql(true);",
+                  "});",
+                  "pm.test('id and createdAt are preserved', () => {",
+                  "  pm.expect(json.data.id).to.eql(pm.collectionVariables.get('todoId'));",
+                  "  pm.expect(json.data.createdAt).to.eql(pm.collectionVariables.get('todoCreatedAt'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"อ่านหนังสือบทที่ 1 (แทนที่ทั้งรายการ) ({{runId}})\",\n  \"description\": \"สรุปเนื้อหาบทที่ 1\",\n  \"completed\": true\n}"
+            },
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        },
+        {
+          "name": "Complete second todo — PATCH (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Second todo is completed', () => {",
+                  "  pm.expect(json.data.id).to.eql(pm.collectionVariables.get('secondTodoId'));",
+                  "  pm.expect(json.data.completed).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"completed\": true\n}"
+            },
+            "url": "{{baseUrl}}/todos/{{secondTodoId}}"
+          }
+        },
+        {
+          "name": "Update todo — missing id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is TODO_NOT_FOUND', () => pm.expect(json.error.code).to.eql('TODO_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"completed\": true\n}"
+            },
+            "url": "{{baseUrl}}/todos/99999999"
+          }
+        },
+        {
+          "name": "Update todo — empty body rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(json.error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/todos/{{todoId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Delete (DELETE)",
+      "item": [
+        {
+          "name": "Clear completed todos — DELETE /todos/completed (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('At least the two completed todos were deleted', () => {",
+                  "  pm.expect(json.data.deleted).to.be.a('number');",
+                  "  pm.expect(json.data.deleted).to.be.at.least(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/todos/completed",
+            "description": "Removes all completed todos (the replaced todo + second todo are completed at this point)."
+          }
+        },
+        {
+          "name": "Verify cleared todo is gone — GET (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is TODO_NOT_FOUND', () => pm.expect(json.error.code).to.eql('TODO_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{secondTodoId}}"
+          }
+        },
+        {
+          "name": "Delete todo by id — DELETE /todos/:id (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204 No Content', () => pm.response.to.have.status(204));",
+                  "pm.test('Response body is empty', () => pm.expect(pm.response.text()).to.eql(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{deleteTodoId}}"
+          }
+        },
+        {
+          "name": "Verify deleted todo is gone — GET (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is TODO_NOT_FOUND', () => pm.expect(json.error.code).to.eql('TODO_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{deleteTodoId}}"
+          }
+        },
+        {
+          "name": "Delete same todo again — idempotent 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is TODO_NOT_FOUND', () => pm.expect(json.error.code).to.eql('TODO_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{deleteTodoId}}"
+          }
+        },
+        {
+          "name": "Delete todo — invalid id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(json.error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/todos/not-a-number"
+          }
+        },
+        {
+          "name": "Cleanup — delete searchable todo (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/todos/{{searchTodoId}}",
+            "description": "Leaves the database clean after the run."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Misc",
+      "item": [
+        {
+          "name": "Unknown route — 404 ROUTE_NOT_FOUND",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('Error code is ROUTE_NOT_FOUND', () => pm.expect(json.error.code).to.eql('ROUTE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/unknown-endpoint"
+          }
+        }
+      ]
+    }
+  ]
+}

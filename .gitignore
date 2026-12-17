@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+logs/
+*.log
+
+# Test / coverage output
+coverage/
+.vitest/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

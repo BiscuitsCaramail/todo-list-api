@@ -1,0 +1,195 @@
+﻿newman
+
+Todo List API ΓÇö CRUD & Persistence Tests
+
+Γûí 1. Health
+Γöö Health check ΓÇö API and database connected
+  GET http://localhost:3000/api/v1/health [200 OK, 323B, 39ms]
+  ΓêÜ  Status code is 200
+  ΓêÜ  API reports status ok
+  ΓêÜ  Database reports connected
+  ΓêÜ  Timestamp is ISO-8601 UTC
+
+Γûí 2. Create (POST)
+Γöö Create todo ΓÇö valid payload (201)
+  POST http://localhost:3000/api/v1/todos [201 Created, 520B, 17ms]
+  ΓêÜ  Status code is 201 Created
+  ΓêÜ  Response follows { data: todo } envelope
+  ΓêÜ  Fields have expected defaults
+  ΓêÜ  Timestamps are ISO-8601 UTC
+  ΓêÜ  Location header points to the new resource
+
+Γöö Create todo ΓÇö second item (201)
+  POST http://localhost:3000/api/v1/todos [201 Created, 481B, 12ms]
+  ΓêÜ  Status code is 201 Created
+  ΓêÜ  Second todo created as active
+
+Γöö Create todo ΓÇö searchable item (201)
+  POST http://localhost:3000/api/v1/todos [201 Created, 567B, 5ms]
+  ΓêÜ  Status code is 201 Created
+  ΓêÜ  Searchable todo stores Thai title
+
+Γöö Create todo ΓÇö third item for delete (201)
+  POST http://localhost:3000/api/v1/todos [201 Created, 499B, 12ms]
+  ΓêÜ  Status code is 201 Created
+  ΓêÜ  Todo id saved for delete test
+
+Γöö Create todo ΓÇö empty title rejected (400)
+  POST http://localhost:3000/api/v1/todos [400 Bad Request, 479B, 4ms]
+  ΓêÜ  Status code is 400 Bad Request
+  ΓêÜ  Error code is VALIDATION_ERROR
+  ΓêÜ  Error details point at the title field
+
+Γöö Create todo ΓÇö malformed JSON rejected (400)
+  POST http://localhost:3000/api/v1/todos [400 Bad Request, 371B, 3ms]
+  ΓêÜ  Status code is 400 Bad Request
+  ΓêÜ  Error code is INVALID_JSON
+
+Γûí 3. Read (GET)
+Γöö List all todos ΓÇö contains created items (200)
+  GET http://localhost:3000/api/v1/todos [200 OK, 2.29kB, 8ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  data is an array
+  ΓêÜ  List contains all four todos created by this run
+  ΓêÜ  meta counts are consistent
+  ΓêÜ  Every todo has the expected shape
+
+Γöö List active todos ΓÇö filter status=active (200)
+  GET http://localhost:3000/api/v1/todos?status=active [200 OK, 2.29kB, 5ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  All returned todos are active
+  ΓêÜ  Newly created todo is active
+  ΓêÜ  meta.completed still counts completed todos
+
+Γöö Search todos by keyword (200)
+  GET http://localhost:3000/api/v1/todos?search=α╕äα╣ëα╕Öα╕½α╕▓α╕çα╕▓α╕Öα╕¬α╕│α╕äα╕▒α╕ì 1797513982159 [200 OK, 590B, 8ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Search finds the searchable todo
+  ΓêÜ  Every result title contains the keyword
+
+Γöö Get todo by id (200)
+  GET http://localhost:3000/api/v1/todos/17 [200 OK, 487B, 2ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Returned todo matches the requested id
+
+Γöö Get todo ΓÇö not found (404)
+  GET http://localhost:3000/api/v1/todos/99999999 [404 Not Found, 357B, 3ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is TODO_NOT_FOUND
+
+Γöö Get todo ΓÇö invalid id (400)
+  GET http://localhost:3000/api/v1/todos/abc [400 Bad Request, 476B, 3ms]
+  ΓêÜ  Status code is 400 Bad Request
+  ΓêÜ  Error code is VALIDATION_ERROR
+  ΓêÜ  Error details point at the id field
+
+Γûí 4. Update (PATCH / PUT)
+Γöö Mark todo as completed ΓÇö PATCH completed=true (200)
+  PATCH http://localhost:3000/api/v1/todos/17 [200 OK, 486B, 9ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Todo is now completed
+  ΓêÜ  Other fields are untouched
+
+Γöö Verify completion persisted ΓÇö GET (200)
+  GET http://localhost:3000/api/v1/todos/17 [200 OK, 486B, 4ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Completed flag was saved in MariaDB
+
+Γöö List completed todos ΓÇö filter status=completed (200)
+  GET http://localhost:3000/api/v1/todos?status=completed [200 OK, 542B, 6ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  All returned todos are completed
+  ΓêÜ  Completed filter contains the todo we just completed
+
+Γöö Edit todo title & description ΓÇö PATCH (200)
+  PATCH http://localhost:3000/api/v1/todos/17 [200 OK, 557B, 11ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Title and description were updated
+  ΓêÜ  completed flag remains true
+
+Γöö Reopen todo ΓÇö PATCH completed=false (200)
+  PATCH http://localhost:3000/api/v1/todos/17 [200 OK, 558B, 8ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Todo is active again
+
+Γöö Replace todo ΓÇö PUT (200)
+  PUT http://localhost:3000/api/v1/todos/17 [200 OK, 536B, 10ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  All replaceable fields were updated
+  ΓêÜ  id and createdAt are preserved
+
+Γöö Complete second todo ΓÇö PATCH (200)
+  PATCH http://localhost:3000/api/v1/todos/18 [200 OK, 447B, 9ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  Second todo is completed
+
+Γöö Update todo ΓÇö missing id (404)
+  PATCH http://localhost:3000/api/v1/todos/99999999 [404 Not Found, 357B, 7ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is TODO_NOT_FOUND
+
+Γöö Update todo ΓÇö empty body rejected (400)
+  PATCH http://localhost:3000/api/v1/todos/17 [400 Bad Request, 522B, 2ms]
+  ΓêÜ  Status code is 400 Bad Request
+  ΓêÜ  Error code is VALIDATION_ERROR
+
+Γûí 5. Delete (DELETE)
+Γöö Clear completed todos ΓÇö DELETE /todos/completed (200)
+  DELETE http://localhost:3000/api/v1/todos/completed [200 OK, 248B, 10ms]
+  ΓêÜ  Status code is 200 OK
+  ΓêÜ  At least the two completed todos were deleted
+
+Γöö Verify cleared todo is gone ΓÇö GET (404)
+  GET http://localhost:3000/api/v1/todos/18 [404 Not Found, 351B, 6ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is TODO_NOT_FOUND
+
+Γöö Delete todo by id ΓÇö DELETE /todos/:id (204)
+  DELETE http://localhost:3000/api/v1/todos/20 [204 No Content, 125B, 14ms]
+  ΓêÜ  Status code is 204 No Content
+  ΓêÜ  Response body is empty
+
+Γöö Verify deleted todo is gone ΓÇö GET (404)
+  GET http://localhost:3000/api/v1/todos/20 [404 Not Found, 351B, 2ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is TODO_NOT_FOUND
+
+Γöö Delete same todo again ΓÇö idempotent 404
+  DELETE http://localhost:3000/api/v1/todos/20 [404 Not Found, 351B, 16ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is TODO_NOT_FOUND
+
+Γöö Delete todo ΓÇö invalid id (400)
+  DELETE http://localhost:3000/api/v1/todos/not-a-number [400 Bad Request, 476B, 3ms]
+  ΓêÜ  Status code is 400 Bad Request
+  ΓêÜ  Error code is VALIDATION_ERROR
+
+Γöö Cleanup ΓÇö delete searchable todo (204)
+  DELETE http://localhost:3000/api/v1/todos/19 [204 No Content, 125B, 13ms]
+  ΓêÜ  Status code is 204 No Content
+
+Γûí 6. Misc
+Γöö Unknown route ΓÇö 404 ROUTE_NOT_FOUND
+  GET http://localhost:3000/api/v1/unknown-endpoint [404 Not Found, 351B, 5ms]
+  ΓêÜ  Status code is 404 Not Found
+  ΓêÜ  Error code is ROUTE_NOT_FOUND
+
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé                         Γöé        executed Γöé          failed Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé              iterations Γöé               1 Γöé               0 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé                requests Γöé              30 Γöé               0 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé            test-scripts Γöé              30 Γöé               0 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé      prerequest-scripts Γöé              31 Γöé               0 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé              assertions Γöé              76 Γöé               0 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé total run duration: 2.8s                                    Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé total data received: 9.77kB (approx)                        Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé average response time: 8ms [min: 2ms, max: 39ms, s.d.: 7ms] Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
